@@ -1,0 +1,6 @@
+.conda
+.streamlit
+__pycache__
+data/*
+environment.yml
+requirements.txt
