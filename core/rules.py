@@ -23,13 +23,17 @@ def apply_rules(df: pd.DataFrame, rules: Iterable[Rule]) -> pd.DataFrame:
     out = df.copy()
     sorted_rules = sorted(rules, key=lambda r: (-getattr(r, "priority", 0), r.id))
     for idx, row in out.iterrows():
+        row_type = str(row.get("type") or "").lower()
+        if row_type == "income":
+            out.at[idx, "category"] = "Income"
+            continue
         text = str(row.get("description") or "")
         for rule in sorted_rules:
             if _matches(text, rule):
                 out.at[idx, "category"] = rule.category
                 break
         if pd.isna(out.at[idx, "category"]):
-            out.at[idx, "category"] = "Uncategorized"
+            out.at[idx, "category"] = "Expenses"
     return out
 
 

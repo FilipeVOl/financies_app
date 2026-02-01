@@ -18,6 +18,22 @@ def bootstrap():
 
 def main():
     st.set_page_config(page_title="Finances Analyzer", layout="wide")
+
+    # Hide default multipage nav and add custom links
+    st.markdown(
+        """
+        <style>
+        [data-testid="stSidebarNav"] {display: none;}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.sidebar.title("Finances Analyzer")
+    st.sidebar.page_link("pages/01_upload.py", label="Upload")
+    st.sidebar.page_link("pages/02_rules.py", label="Rules")
+    st.sidebar.page_link("pages/03_reports.py", label="Reports")
+    st.sidebar.page_link("pages/04_reports_history.py", label="Reports history")
+
     st.title("Finances Analyzer")
     st.write(
         "Upload OFX/CSV/Excel statements, apply keyword rules, and view monthly "
@@ -25,15 +41,9 @@ def main():
     )
     st.info(
         "Use the sidebar pages: Upload → Rules → Reports. "
-        "Database path is set via FINANCE_DB_PATH or .streamlit/secrets.toml."
     )
     engine = bootstrap()
     st.session_state["engine"] = engine
-
-    st.subheader("Quick links")
-    st.page_link("pages/01_upload.py", label="1) Upload statements", icon="📤")
-    st.page_link("pages/02_rules.py", label="2) Manage rules", icon="🧠")
-    st.page_link("pages/03_reports.py", label="3) View reports", icon="📊")
 
 
 if __name__ == "__main__":

@@ -4,8 +4,9 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, List, Optional
+from datetime import datetime
 
-from sqlalchemy import Column, Date, Float, Integer, String, Text, create_engine, select
+from sqlalchemy import Column, Date, Float, Integer, String, Text, DateTime, JSON, create_engine, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -21,8 +22,9 @@ class Transaction(Base):
     amount = Column(Float, nullable=False)
     description = Column(Text, nullable=True)
     type = Column(String(50), nullable=True)
-    account = Column(String(100), nullable=True, index=True)
     category = Column(String(100), nullable=True, index=True)
+    account = Column(String(100), nullable=True, index=True)
+
 
 
 class Rule(Base):
@@ -32,6 +34,15 @@ class Rule(Base):
     pattern = Column(String(255), nullable=False, index=True)
     category = Column(String(100), nullable=False)
     priority = Column(Integer, default=0, nullable=False, index=True)
+
+
+class Report(Base):
+    __tablename__ = "reports"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(255), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    payload = Column(JSON, nullable=False)
 
 
 def _load_secrets_db_path() -> Optional[str]:
@@ -143,6 +154,32 @@ def list_rules(engine: Optional[Engine] = None) -> List[Rule]:
     session = SessionLocal()
     try:
         stmt = select(Rule).order_by(Rule.priority.desc(), Rule.id.asc())
+        return list(session.scalars(stmt).all())
+    finally:
+        session.close()
+
+
+def create_report(name: str, payload: dict, engine: Optional[Engine] = None) -> Report:
+    SessionLocal = get_session(engine)
+    session = SessionLocal()
+    try:
+        report = Report(name=name, payload=payload, created_at=datetime.utcnow())
+        session.add(report)
+        session.commit()
+        session.refresh(report)
+        return report
+    except SQLAlchemyError:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+def list_reports(engine: Optional[Engine] = None) -> List[Report]:
+    SessionLocal = get_session(engine)
+    session = SessionLocal()
+    try:
+        stmt = select(Report).order_by(Report.created_at.desc())
         return list(session.scalars(stmt).all())
     finally:
         session.close()

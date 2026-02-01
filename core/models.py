@@ -11,8 +11,8 @@ class TransactionIn(BaseModel):
     amount: float
     description: Optional[str] = None
     type: Optional[str] = None
-    account: Optional[str] = None
     category: Optional[str] = None
+    account: Optional[str] = None
 
     @validator("amount")
     def normalize_amount(cls, v: float) -> float:

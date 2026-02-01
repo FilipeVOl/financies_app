@@ -1,8 +1,17 @@
 import streamlit as st
 import pandas as pd
 
-from core.db import delete_rule, get_engine, init_db, list_rules, upsert_rule
-from core.rules import preview_rule
+from core.db import (
+    Transaction,
+    delete_rule,
+    fetch_transactions,
+    get_engine,
+    init_db,
+    list_rules,
+    session_scope,
+    upsert_rule,
+)
+from core.rules import apply_rules, preview_rule
 
 
 def get_engine_from_state():
@@ -34,7 +43,8 @@ def main():
                     },
                     engine=engine,
                 )
-                st.success("Rule saved.")
+                _reapply_rules(engine)
+                st.success("Rule saved and transactions re-categorized.")
             except Exception as exc:
                 st.error(f"Failed to save rule: {exc}")
 
@@ -58,20 +68,37 @@ def main():
         if st.button("Delete rule") and delete_id > 0:
             try:
                 delete_rule(int(delete_id), engine=engine)
-                st.success(f"Deleted rule {int(delete_id)}")
+                _reapply_rules(engine)
+                st.success(f"Deleted rule {int(delete_id)} and re-categorized.")
             except Exception as exc:
                 st.error(f"Delete failed: {exc}")
     else:
         st.info("No rules defined yet.")
 
     st.subheader("Test a description")
-    sample = st.text_input("Sample description/payee", placeholder="Grocery store purchase")
+    sample = st.text_input("Sample description", placeholder="Grocery store purchase")
     if sample:
         match = preview_rule(sample, rules)
         if match:
             st.success(f"Matched category: {match}")
         else:
             st.warning("No rules matched.")
+
+
+def _reapply_rules(engine):
+    rules = list_rules(engine)
+    tx = fetch_transactions(engine)
+    if not tx or not rules:
+        return
+    df = pd.DataFrame(
+        [{"id": t.id, "description": t.description, "category": t.category} for t in tx]
+    )
+    updated_df = apply_rules(df, rules)
+    with session_scope(engine) as session:
+        for _, row in updated_df.iterrows():
+            obj = session.get(Transaction, row["id"])
+            if obj and obj.category != row["category"]:
+                obj.category = row["category"]
 
 
 if __name__ == "__main__":
